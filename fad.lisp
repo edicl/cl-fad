@@ -92,8 +92,8 @@ might also return files from *outside* the directory.  This works on
 all platforms.
 
   When FOLLOW-SYMLINKS is NIL, it should return the actual directory
-contents, which might include symlinks.  Currently this works on SBCL
-and CCL."
+contents, which might include symlinks.  Currently this works on SBCL,
+CCL and EGCL."
   (declare (ignorable follow-symlinks))
   (when (wild-pathname-p dirname)
     (error "Can only list concrete directory names."))
@@ -105,7 +105,7 @@ and CCL."
   #-(or :ecl :clasp)
   (let ((wildcard (directory-wildcard dirname)))
     #+:abcl (system::list-directory dirname)
-    #+:sbcl (directory wildcard :resolve-symlinks follow-symlinks)
+    #+(or :sbcl :egcl) (directory wildcard :resolve-symlinks follow-symlinks)
     #+(or :cmu :scl :dotcl) (directory wildcard)
     #+:lispworks (directory wildcard :link-transparency follow-symlinks)
     #+(or :openmcl :digitool) (directory wildcard :directories t :follow-links follow-symlinks)
@@ -115,7 +115,7 @@ and CCL."
     #+:cormanlisp (nconc (directory wildcard)
                          (cl::directory-subdirs dirname)))
   #-(or :sbcl :cmu :scl :lispworks :openmcl :allegro :clisp :cormanlisp :ecl :abcl :digitool :clasp
-        :dotcl)
+        :dotcl :egcl)
   (error "LIST-DIRECTORY not implemented"))
 
 (defun pathname-as-file (pathspec)
@@ -137,7 +137,7 @@ and CCL."
 exists and returns its truename if this is the case, NIL otherwise.
 The truename is returned in `canonical' form, i.e. the truename of a
 directory is returned as if by PATHNAME-AS-DIRECTORY."
-  #+(or :sbcl :lispworks :openmcl :ecl :digitool clasp :dotcl) (probe-file pathspec)
+  #+(or :sbcl :lispworks :openmcl :ecl :digitool clasp :dotcl :egcl) (probe-file pathspec)
   #+:allegro (or (excl:probe-directory (pathname-as-directory pathspec))
                  (probe-file pathspec))
   #+(or :cmu :scl :abcl) (or (probe-file (pathname-as-directory pathspec))
@@ -152,7 +152,7 @@ directory is returned as if by PATHNAME-AS-DIRECTORY."
                (ignore-errors
                  (probe-file (pathname-as-file pathspec))))
   #-(or :sbcl :cmu :scl :lispworks :openmcl :allegro :clisp :cormanlisp :ecl :abcl :digitool :clasp
-        :dotcl)
+        :dotcl :egcl)
   (error "FILE-EXISTS-P not implemented"))
 
 (defun directory-exists-p (pathspec)
@@ -274,7 +274,7 @@ DIRNAME does not exist.
 
 NOTE: this function is dangerous if the directory that you are
 removing contains symlinks to files outside of it - the target files
-might be removed instead!  This is currently fixed for SBCL and CCL."
+might be removed instead!  This is currently fixed for SBCL, CCL and EGCL."
 
   #+:allegro (excl.osi:delete-directory-and-files dirname
                                                   :if-does-not-exist if-does-not-exist)
@@ -286,6 +286,13 @@ might be removed instead!  This is currently fixed for SBCL and CCL."
         (:error  (error "~S is not a directory" dirname))
         (:ignore nil)))
 
+  #+:egcl
+  (if (directory-exists-p dirname)
+      (egcl-ext:delete-directory dirname :recursive t)
+      (ecase if-does-not-exist
+        (:error  (error "~S is not a directory" dirname))
+        (:ignore nil)))
+
   #+:ccl-has-delete-directory
   (if (directory-exists-p dirname)
       (ccl:delete-directory dirname)
@@ -293,7 +300,7 @@ might be removed instead!  This is currently fixed for SBCL and CCL."
         (:error  (error "~S is not a directory" dirname))
         (:ignore nil)))
 
-  #-(or :allegro :sbcl :ccl-has-delete-directory)
+  #-(or :allegro :sbcl :egcl :ccl-has-delete-directory)
   (walk-directory dirname
                   (lambda (file)
                     (cond ((directory-pathname-p file)
