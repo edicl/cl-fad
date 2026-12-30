@@ -341,9 +341,12 @@ of a filename is the parent of the filename's dirname."
                   :type nil
                   :directory (if (pathname-root-p pathname)
                                  (list :absolute)
-                                 (append (or (pathname-directory pathname)
-                                             (list :relative))
-                                         (list :back))))))
+                                 (let ((directory (or (pathname-directory pathname)
+                                                      (list :relative))))
+                                   (append directory
+                                           (list (if (eql :up (car (last directory)))
+                                                     :up
+                                                     :back))))))))
 
 (defun canonical-pathname (pathname)
   "Remove redundant information from PATHNAME.
@@ -363,6 +366,7 @@ not :BACK, the actual utility of the function is limited."
     (loop
        with full-dir = (or (pathname-directory pathname)
                            (list :relative))
+       with absolute-p = (eql :absolute (first full-dir))
        with canon-dir = (if (member (first full-dir) '(:relative :absolute))
                             (list (pop full-dir))
                             (list :relative))
@@ -370,7 +374,10 @@ not :BACK, the actual utility of the function is limited."
        do (cond
             ((string= "." (first full-dir))
              (pop full-dir))
-            ((eql :back (second full-dir))
+            ((and (eql :back (second full-dir))
+                  ;; in a relative directory a :BACK that follows another
+                  ;; :BACK has no name to cancel
+                  (or absolute-p (not (eql :back (first full-dir)))))
              (pop full-dir)
              (pop full-dir))
             (t (push (pop full-dir) canon-dir)))

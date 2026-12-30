@@ -70,6 +70,15 @@
                       (pathname-parent-directory (make-pathname :directory '(:relative "foo" :back)))))
       (assert* (equal (make-pathname :directory '(:relative :back))
                       (pathname-parent-directory (make-pathname))))
+      (assert* (equal (make-pathname :directory '(:relative :back :back))
+                      (pathname-parent-directory
+                       (pathname-parent-directory (make-pathname)))))
+      (assert* (equal (make-pathname :directory '(:relative :up :up))
+                      (pathname-parent-directory
+                       (make-pathname :directory '(:relative :up)))))
+      (assert* (equal (make-pathname :directory '(:relative :back :back))
+                      (canonical-pathname
+                       (make-pathname :directory '(:relative :back :back)))))
       (assert* (pathname-directory-equal (make-pathname) (make-pathname)))
       (assert* (not (pathname-directory-equal (make-pathname) (make-pathname :directory '(:absolute)))))
       (assert* (not (pathname-directory-equal (make-pathname :directory '(:absolute)) (make-pathname))))
